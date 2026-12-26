@@ -51,6 +51,7 @@ nav button[aria-current=page]{border-color:var(--seal);color:var(--seal)}
     <label class="muted" id="bringRow"><input type="checkbox" id="bring" style="width:auto;margin-right:8px">Đưa những gì đã chép ở chế độ khách trên máy này vào tài khoản</label>
     <div class="row"><button class="primary" value="in">Đăng nhập</button><button value="up">Tạo tài khoản</button></div>
     <button type="button" class="link" id="forgot">Quên mật khẩu?</button>
+    <button type="button" class="link" id="resend" hidden>Gửi lại thư xác nhận</button>
   </form>
   <form class="sheet" id="newpass" hidden>
     <h2>Đặt mật khẩu mới</h2>
@@ -289,12 +290,16 @@ $("bringRow").hidden=!read(KEY);$("login").hidden=false;$("newpass").hidden=true
 
 $("guest").onclick=()=>{ring();asGuest()};
 const offline="Phần tài khoản chưa được kết nối máy chủ. Bạn vẫn vào chép được bằng nút phía trên.";
-const fail=e=>say(/invalid login/i.test(e.message)?"Email hoặc mật khẩu chưa đúng.":/not confirmed/i.test(e.message)?"Bạn cần bấm liên kết xác nhận trong email trước.":"Chưa thực hiện được: "+e.message);
+const fail=e=>say(/invalid login/i.test(e.message)?"Email hoặc mật khẩu chưa đúng.":/not confirmed/i.test(e.message)?"Bạn cần bấm liên kết xác nhận trong email trước.":/not authorized|error sending/i.test(e.message)?"Máy chủ chưa gửi được thư. Xin báo cho người quản trị trang.":/rate limit|security purposes/i.test(e.message)?"Bạn vừa yêu cầu gửi thư. Xin đợi một lúc rồi thử lại.":"Chưa thực hiện được: "+e.message);
 $("login").onsubmit=async e=>{e.preventDefault();if(!db)return say(offline);say("Đang xử lý…");
 const c={email:$("email").value.trim(),password:$("pass").value},up=e.submitter&&e.submitter.value==="up";
 const {data,error}=up?await db.auth.signUp({...c,options:{emailRedirectTo:location.origin+location.pathname}}):await db.auth.signInWithPassword(c);
-if(error)return fail(error);$("pass").value="";
-if(!data.session)return say("Hãy mở email để xác nhận tài khoản, rồi quay lại đăng nhập.");say("");asUser(data.session.user)};
+if(error){if(/not confirmed/i.test(error.message))$("resend").hidden=false;return fail(error)}$("pass").value="";
+if(!data.session){if(data.user&&data.user.identities&&!data.user.identities.length)return say("Email này đã đăng ký. Hãy đăng nhập, hoặc bấm Quên mật khẩu.");
+$("resend").hidden=false;return say("Đã gửi thư xác nhận tới "+c.email+". Bấm liên kết trong thư để vào sổ (xem cả hộp thư rác).")}say("");asUser(data.session.user)};
+$("resend").onclick=async()=>{const email=$("email").value.trim();if(!db||!email)return say("Nhập email của bạn trước.");
+const {error}=await db.auth.resend({type:"signup",email,options:{emailRedirectTo:location.origin+location.pathname}});
+error?fail(error):say("Nếu email này đang chờ xác nhận, thư mới đã được gửi.")};
 $("forgot").onclick=async()=>{if(!db)return say(offline);const email=$("email").value.trim();if(!email)return say("Nhập email của bạn trước.");
 const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
 error?fail(error):say("Nếu email này đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu.")};
@@ -306,11 +311,13 @@ try{sessionStorage.removeItem("khach")}catch(e){}say("");welcome()};
 async function loadLib(){try{const {data,error}=await db.from("kinh").select("id,ten,mo_ta,noi_dung").eq("hien",true).order("thu_tu");if(error)return;
 const list=data.map(k=>({id:k.id,name:k.ten,note:k.mo_ta,text:k.noi_dung})).filter(b=>linesOf(b).length);if(list.length)LIB=list}catch(e){}}
 (async()=>{let recovering=false;
+const badLink=/error(_code)?=/.test(location.hash);
 if(db)await Promise.race([loadLib(),new Promise(r=>setTimeout(r,4000))]);
 if(db){db.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY"){recovering=true;setTimeout(()=>{welcome();$("login").hidden=true;$("newpass").hidden=false})}});
 const {data}=await db.auth.getSession();await new Promise(r=>setTimeout(r,50));
 if(data.session){await asUser(data.session.user);if(recovering){welcome();$("login").hidden=true;$("newpass").hidden=false}return}}
-let guest;try{guest=sessionStorage.getItem("khach")}catch(e){}guest?asGuest():welcome()})();
+let guest;try{guest=sessionStorage.getItem("khach")}catch(e){}if(badLink){welcome();say("Liên kết đã hết hạn hoặc đã dùng rồi. Hãy đăng nhập, hoặc nhập email và bấm Tạo tài khoản để nhận thư mới.");return}
+guest?asGuest():welcome()})();
 </script>
 </body>
 </html>
