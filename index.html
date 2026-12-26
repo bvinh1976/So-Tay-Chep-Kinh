@@ -189,7 +189,9 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 let S=blank(),storeKey=KEY,user=null,synced=false,pushTimer;
 const persist=()=>{S.updated=Date.now();try{localStorage.setItem(storeKey,JSON.stringify(S))}catch(e){}
 if(user&&synced){clearTimeout(pushTimer);pushTimer=setTimeout(push,2000)}};
-const books=()=>[{id:"tam",name:"Bát Nhã Tâm Kinh",note:"Quán chiếu trí tuệ và sự buông bỏ (âm Hán Việt)",text:TAM},...S.custom];
+// Thư viện kinh: lấy từ máy chủ; nếu không kết nối được thì dùng bản có sẵn
+let LIB=[{id:"tam",name:"Bát Nhã Tâm Kinh",note:"Quán chiếu trí tuệ và sự buông bỏ (âm Hán Việt)",text:TAM}];
+const books=()=>[...LIB,...S.custom];
 const linesOf=b=>b.text.split("\n").map(s=>s.trim()).filter(s=>norm(s));
 const prog=id=>S.progress[id]||(S.progress[id]={i:0,draft:""});
 
@@ -212,7 +214,7 @@ function home(){const box=$("books");box.replaceChildren();
 for(const b of books()){const n=linesOf(b).length,p=prog(b.id),row=el("div","","book"),info=el("div");
 info.append(el("strong",b.name),el("span",(b.note||"Bản bạn tự thêm")+(p.i?` · đã chép ${p.i}/${n} câu`:""),"muted"));
 const go=el("button",p.i||p.draft?"Chép tiếp":"Mở sổ","primary");go.onclick=()=>{ring();open(b.id)};row.append(info,go);box.append(row)}
-for(const [name,note] of SOON){const row=el("div","","book off"),info=el("div");info.append(el("strong",name),el("span",note,"muted"));row.append(info,el("span","Chờ bản dịch","muted"));box.append(row)}
+for(const [name,note] of SOON.filter(x=>!LIB.some(b=>b.name===x[0]))){const row=el("div","","book off"),info=el("div");info.append(el("strong",name),el("span",note,"muted"));row.append(info,el("span","Chờ bản dịch","muted"));box.append(row)}
 show("home")}
 
 let book,lines,timer;
@@ -301,7 +303,10 @@ $("leave").onclick=async()=>{if(user){if(await push())try{localStorage.removeIte
 await db.auth.signOut({scope:"local"});user=null;synced=false;S=blank();storeKey=KEY}
 try{sessionStorage.removeItem("khach")}catch(e){}say("");welcome()};
 
+async function loadLib(){try{const {data,error}=await db.from("kinh").select("id,ten,mo_ta,noi_dung").eq("hien",true).order("thu_tu");if(error)return;
+const list=data.map(k=>({id:k.id,name:k.ten,note:k.mo_ta,text:k.noi_dung})).filter(b=>linesOf(b).length);if(list.length)LIB=list}catch(e){}}
 (async()=>{let recovering=false;
+if(db)await Promise.race([loadLib(),new Promise(r=>setTimeout(r,4000))]);
 if(db){db.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY"){recovering=true;setTimeout(()=>{welcome();$("login").hidden=true;$("newpass").hidden=false})}});
 const {data}=await db.auth.getSession();await new Promise(r=>setTimeout(r,50));
 if(data.session){await asUser(data.session.user);if(recovering){welcome();$("login").hidden=true;$("newpass").hidden=false}return}}
