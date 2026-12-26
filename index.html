@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sổ tay chép kinh</title>
+<meta name="claude:search" content="Sổ tay chép kinh online phiên bản 1. Người dùng gõ lại Bát Nhã Tâm Kinh hoặc bản kinh tự thêm, từng câu một, trên trang giấy kẻ dòng. Có tiếng chuông, lưu tiến độ, lời hồi hướng và nhật ký.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9e1cd;--paper:#fbf6e9;--ink:#2b241c;--muted:#776a57;--rule:#d9ccb0;--seal:#9d3527;--gold:#8f6a0c}
+@media (prefers-color-scheme:dark){:root{--bg:#15130f;--paper:#211d17;--ink:#ece3d0;--muted:#a2967f;--rule:#423a2d;--seal:#d9705f;--gold:#dcb552}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Noto Serif",Georgia,serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.7rem;margin:0}h2{font-size:1.15rem;margin:0 0 8px}p{margin:8px 0}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--rule);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:44px}
+button.primary{background:var(--seal);border-color:var(--seal);color:var(--paper)}
+textarea,input{font:inherit;color:inherit;background:transparent;width:100%;box-sizing:border-box;border:0;border-bottom:2px solid var(--rule);padding:6px 2px;outline:0}
+textarea:focus,input:focus{border-color:var(--seal)}
+.sheet{background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:20px 18px;margin-top:14px}
+.muted{color:var(--muted);font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+header p{margin:2px 0 0}
+#bell{white-space:nowrap;font-size:.9rem}
+nav{display:flex;gap:8px;margin-top:14px}
+nav button[aria-current=page]{border-color:var(--seal);color:var(--seal)}
+</style>
+<header>
+  <div><h1>Sổ tay chép kinh</h1><p class="muted">Giữa bộn bề, xin dành một chút thời gian trở về với chính mình.</p></div>
+  <button id="bell" aria-pressed="true">Chuông: bật</button>
+</header>
+<style>
+#auth input{margin-bottom:12px}#auth .row{display:flex;flex-wrap:wrap;gap:8px}
+#guest{width:100%;margin-top:14px}#msg{color:var(--seal);min-height:1.5em}
+.link{border:0;padding:8px 0;text-decoration:underline;font-size:.9rem}
+#who{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+#who[hidden],nav[hidden]{display:none}
+</style>
+<section id="auth" hidden>
+  <button class="primary" id="guest">Vào chép kinh, không cần đăng ký</button>
+  <p class="muted">Tiến độ chỉ lưu trên máy này.</p>
+  <form class="sheet" id="login">
+    <h2>Đăng nhập để giữ sổ trên nhiều máy</h2>
+    <label for="email" class="muted">Email</label><input id="email" type="email" autocomplete="email" required>
+    <label for="pass" class="muted">Mật khẩu (ít nhất 8 ký tự)</label><input id="pass" type="password" autocomplete="current-password" minlength="8" required>
+    <label class="muted" id="bringRow"><input type="checkbox" id="bring" style="width:auto;margin-right:8px">Đưa những gì đã chép ở chế độ khách trên máy này vào tài khoản</label>
+    <div class="row"><button class="primary" value="in">Đăng nhập</button><button value="up">Tạo tài khoản</button></div>
+    <button type="button" class="link" id="forgot">Quên mật khẩu?</button>
+  </form>
+  <form class="sheet" id="newpass" hidden>
+    <h2>Đặt mật khẩu mới</h2>
+    <input id="pass2" type="password" autocomplete="new-password" minlength="8" required aria-label="Mật khẩu mới">
+    <button class="primary">Lưu mật khẩu</button>
+  </form>
+  <p id="msg" role="status"></p>
+</section>
+<div id="who" hidden><span class="muted" id="whoName"></span><button id="leave"></button></div>
+<nav hidden>
+  <button data-view="home">Chọn kinh</button>
+  <button data-view="log">Vườn sen &amp; nhật ký</button>
+</nav>
+
+<style>
+#home{position:relative;isolation:isolate;padding-top:calc(min(100vw - 32px,430px)*.97)}
+#home .book button{white-space:nowrap}
+#buddha{position:absolute;z-index:-1;top:0;left:50%;transform:translateX(-50%);width:min(100%,430px);aspect-ratio:1}
+#home .sheet{background:color-mix(in srgb,var(--paper) 90%,transparent)}
+.book{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.book:last-child{border:0}.book strong{display:block}.book.off{opacity:.55}
+#custom textarea{border:1px solid var(--rule);border-radius:6px;padding:10px;margin-bottom:8px}
+#custom input{margin-bottom:8px}
+</style>
+<section id="home">
+<svg id="buddha" viewBox="0 0 400 400" role="img" aria-label="Đức Phật ngồi thiền trên đài sen">
+<defs><radialGradient id="glow"><stop offset="0" stop-color="#f6d77a" stop-opacity=".9"/><stop offset="1" stop-color="#f6d77a" stop-opacity="0"/></radialGradient></defs>
+<circle cx="200" cy="150" r="160" fill="url(#glow)"/>
+<g fill="none" stroke="#c29a35" stroke-width="2"><circle cx="200" cy="112" r="78"/><circle cx="200" cy="112" r="90" stroke-dasharray="2 9"/></g>
+<g fill="#d9b256" stroke="#7d5a12" stroke-width="2" stroke-linejoin="round">
+<path d="M200 172C160 172 135 185 128 215C120 245 112 272 105 285L295 285C288 272 280 245 272 215C265 185 240 172 200 172Z"/>
+<path d="M105 275C70 285 55 305 70 318C110 335 290 335 330 318C345 305 330 285 295 275C260 268 235 295 200 295C165 295 140 268 105 275Z"/>
+<path d="M183 155V176Q200 190 217 176V155Z"/>
+<path d="M164 105C158 103 155 112 156 128C157 142 162 148 167 142ZM236 105C242 103 245 112 244 128C243 142 238 148 233 142Z"/>
+<ellipse cx="200" cy="118" rx="35" ry="45"/>
+<path d="M165 108C162 80 178 68 190 68C190 50 210 50 210 68C222 68 238 80 235 108C225 90 212 88 200 92C188 88 175 90 165 108Z" fill="#8a6620"/>
+<ellipse cx="200" cy="278" rx="38" ry="14"/>
+<path d="M70 352C40 340 40 318 70 300C100 318 100 340 70 352Z"/><path d="M122 352C92 340 92 318 122 300C152 318 152 340 122 352Z"/><path d="M174 352C144 340 144 318 174 300C204 318 204 340 174 352Z"/><path d="M226 352C196 340 196 318 226 300C256 318 256 340 226 352Z"/><path d="M278 352C248 340 248 318 278 300C308 318 308 340 278 352Z"/><path d="M330 352C300 340 300 318 330 300C360 318 360 340 330 352Z"/><path d="M72 352C78 372 88 380 96 384C104 380 114 372 120 352Z"/><path d="M124 352C130 372 140 380 148 384C156 380 166 372 172 352Z"/><path d="M176 352C182 372 192 380 200 384C208 380 218 372 224 352Z"/><path d="M228 352C234 372 244 380 252 384C260 380 270 372 276 352Z"/><path d="M280 352C286 372 296 380 304 384C312 380 322 372 328 352Z"/></g>
+<g fill="none" stroke="#7d5a12" stroke-width="2" stroke-linecap="round">
+<path d="M176 115q10-6 19 0M205 115q9-6 19 0M178 121q8 5 16 0M206 121q8 5 16 0M200 116v18q-3 3-6 2M189 146q11 7 22 0"/>
+<path d="M165 182C175 215 215 240 262 262M140 215C138 240 150 265 172 276M260 215C262 240 250 265 228 276M182 277q18 10 36 0"/></g>
+<circle cx="200" cy="101" r="2.5" fill="#9d3527"/></svg>
+  <div class="sheet" id="books"></div>
+  <form class="sheet" id="custom">
+    <h2>Chép bản kinh của riêng bạn</h2>
+    <input id="cName" placeholder="Tên bài kinh" required>
+    <textarea id="cText" rows="4" placeholder="Dán nội dung, mỗi dòng là một câu để chép" required></textarea>
+    <button>Thêm vào sổ</button>
+  </form>
+</section>
+
+<style>
+#bar{height:4px;background:var(--rule);border-radius:2px;margin:8px 0 16px}#bar i{display:block;height:100%;background:var(--gold);border-radius:2px;transition:width .5s}
+#done .line{color:var(--gold);margin:0;border-bottom:1px solid var(--rule);padding:4px 0}
+#target{font-size:var(--fs,1.3rem);margin:18px 0 6px}
+#target span{transition:color .4s}#target .ok{color:var(--gold)}#target .bad{color:var(--seal);text-decoration:underline wavy}
+#typed{font-size:var(--fs,1.3rem);resize:none}
+#done{max-height:14rem;overflow-y:auto}
+#done .line{font-size:calc(var(--fs,1.3rem) - .25rem)}
+.opts{display:flex;flex-wrap:wrap;gap:12px 20px;margin-top:14px;font-size:.9rem;color:var(--muted)}
+.opts select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:6px;min-height:40px;margin-left:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+</style>
+<section id="write" hidden>
+  <div class="sheet">
+    <h2 id="name"></h2>
+    <div class="muted" id="count"></div>
+    <div id="bar"><i></i></div>
+    <div id="done"></div>
+    <p id="target" aria-live="polite"></p>
+    <textarea id="typed" rows="3" aria-label="Chép lại câu kinh" placeholder="Chép lại câu trên…" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    <p class="muted">Không cần vội. Dấu câu và chữ hoa không bắt buộc. Tiến độ được tự lưu.</p>
+    <div class="opts">
+      <label>Cỡ chữ<select id="size"><option value="1.3rem">Vừa</option><option value="1.6rem">Lớn</option><option value="2rem">Rất lớn</option></select></label>
+      <label>Chuông ngân<select id="every"><option value="1">Mỗi câu</option><option value="5">Mỗi 5 câu</option><option value="0">Đầu và cuối</option></select></label>
+    </div>
+    <div class="tools"><button id="back">Gấp sổ</button><button id="restart">Chép lại từ đầu</button></div>
+  </div>
+</section>
+
+<section id="finish" hidden>
+  <div class="sheet">
+    <h2>Một thời chép kinh đã viên mãn</h2>
+    <p>Nguyện đem tâm an lành này lan tỏa đến mọi người.</p>
+    <label for="wish" class="muted">Lời hồi hướng (không bắt buộc)</label>
+    <textarea id="wish" rows="3" placeholder="Con xin hồi hướng đến…"></textarea>
+    <div class="tools"><button class="primary" id="save">Lưu vào nhật ký</button></div>
+  </div>
+</section>
+
+<style>
+#pond{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:6px 10px;min-height:90px;padding:14px 10px;border-radius:12px;background:#5f8f8a33;margin:10px 0}
+#pond svg{width:54px;height:46px}#pond svg:nth-child(even){margin-bottom:12px}
+.entry summary{cursor:pointer;color:var(--seal);min-height:40px;line-height:40px}
+.entry .kinh{background:var(--bg);border-radius:6px;padding:8px 14px;font-size:var(--fs,1.3rem)}
+.entry{border-bottom:1px solid var(--rule);padding:10px 0}.entry p{margin:4px 0;white-space:pre-wrap}
+</style>
+<section id="log" hidden><div class="sheet"><h2>Vườn sen</h2><p class="muted">Mỗi lần chép trọn một bài, hồ nở thêm một bông.</p><div id="pond" role="img"></div></div><div class="sheet"><h2>Nhật ký chép kinh</h2><p class="muted" id="sum"></p><div id="entries"></div></div></section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const TAM = `Quán Tự Tại Bồ Tát, hành thâm Bát Nhã Ba La Mật Đa thời,
+chiếu kiến ngũ uẩn giai không, độ nhất thiết khổ ách.
+Xá Lợi Tử, sắc bất dị không, không bất dị sắc,
+sắc tức thị không, không tức thị sắc,
+thọ, tưởng, hành, thức, diệc phục như thị.
+Xá Lợi Tử, thị chư pháp không tướng,
+bất sanh bất diệt, bất cấu bất tịnh, bất tăng bất giảm.
+Thị cố không trung vô sắc, vô thọ, tưởng, hành, thức,
+vô nhãn, nhĩ, tỷ, thiệt, thân, ý,
+vô sắc, thanh, hương, vị, xúc, pháp,
+vô nhãn giới, nãi chí vô ý thức giới.
+Vô vô minh, diệc vô vô minh tận,
+nãi chí vô lão tử, diệc vô lão tử tận.
+Vô khổ, tập, diệt, đạo, vô trí diệc vô đắc.
+Dĩ vô sở đắc cố, Bồ đề tát đỏa,
+y Bát Nhã Ba La Mật Đa cố, tâm vô quái ngại,
+vô quái ngại cố, vô hữu khủng bố,
+viễn ly điên đảo mộng tưởng, cứu cánh Niết Bàn.
+Tam thế chư Phật, y Bát Nhã Ba La Mật Đa cố,
+đắc A Nậu Đa La Tam Miệu Tam Bồ Đề.
+Cố tri Bát Nhã Ba La Mật Đa,
+thị đại thần chú, thị đại minh chú,
+thị vô thượng chú, thị vô đẳng đẳng chú,
+năng trừ nhất thiết khổ, chân thật bất hư.
+Cố thuyết Bát Nhã Ba La Mật Đa chú,
+tức thuyết chú viết:
+Yết đế, yết đế, ba la yết đế,
+ba la tăng yết đế, bồ đề tát bà ha.`;
+const SOON = [["Kinh Pháp Cú","Học lời dạy về cách sống"],["Kinh Địa Tạng","Nuôi dưỡng lòng hiếu kính"],["Kinh A Di Đà","Thực hành niệm Phật"],["Kinh Từ Bi","Nuôi dưỡng lòng thương yêu"]];
+const KEY="so-tay-chep-kinh-v1", $=id=>document.getElementById(id);
+const blank=()=>({bell:true,size:"1.3rem",every:"1",custom:[],progress:{},log:[],current:null,updated:0});
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+let S=blank(),storeKey=KEY,user=null,synced=false,pushTimer;
+const persist=()=>{S.updated=Date.now();try{localStorage.setItem(storeKey,JSON.stringify(S))}catch(e){}
+if(user&&synced){clearTimeout(pushTimer);pushTimer=setTimeout(push,2000)}};
+const books=()=>[{id:"tam",name:"Bát Nhã Tâm Kinh",note:"Quán chiếu trí tuệ và sự buông bỏ (âm Hán Việt)",text:TAM},...S.custom];
+const linesOf=b=>b.text.split("\n").map(s=>s.trim()).filter(s=>norm(s));
+const prog=id=>S.progress[id]||(S.progress[id]={i:0,draft:""});
+
+// Bỏ qua dấu câu, chữ hoa và vị trí đặt dấu thanh (hòa = hoà)
+function word(w){const n=w.normalize("NFD"),t=n.match(/[\u0300\u0301\u0303\u0309\u0323]/g)||[];return n.replace(/[\u0300\u0301\u0303\u0309\u0323]/g,"")+t.sort().join("")}
+function norm(s){return s.normalize("NFC").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map(word).join(" ")}
+
+let audio,buffer,source,endsAt=0;
+try{audio=new AudioContext();fetch("chuong.mp3").then(r=>r.arrayBuffer()).then(d=>audio.decodeAudioData(d)).then(d=>buffer=d).catch(()=>{})}catch(e){}
+for(const ev of ["pointerdown","keydown"])addEventListener(ev,()=>{if(S.bell&&audio)audio.resume()});
+// soft: không đánh chồng khi tiếng chuông trước còn ngân
+function ring(soft){if(!S.bell||!audio||!buffer)return;audio.resume();if(soft&&audio.currentTime<endsAt)return;hush();
+source=audio.createBufferSource();source.buffer=buffer;source.connect(audio.destination);source.start();endsAt=audio.currentTime+buffer.duration}
+function hush(){if(source){source.stop();source=null}endsAt=0}
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function show(v){for(const s of ["auth","home","write","finish","log"])$(s).hidden=s!==v;
+document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.view===v?"page":"false"))}
+
+function home(){const box=$("books");box.replaceChildren();
+for(const b of books()){const n=linesOf(b).length,p=prog(b.id),row=el("div","","book"),info=el("div");
+info.append(el("strong",b.name),el("span",(b.note||"Bản bạn tự thêm")+(p.i?` · đã chép ${p.i}/${n} câu`:""),"muted"));
+const go=el("button",p.i||p.draft?"Chép tiếp":"Mở sổ","primary");go.onclick=()=>{ring();open(b.id)};row.append(info,go);box.append(row)}
+for(const [name,note] of SOON){const row=el("div","","book off"),info=el("div");info.append(el("strong",name),el("span",note,"muted"));row.append(info,el("span","Chờ bản dịch","muted"));box.append(row)}
+show("home")}
+
+let book,lines,timer;
+function open(id){book=books().find(b=>b.id===id);if(!book)return home();lines=linesOf(book);S.current=id;persist();render()}
+function render(){clearTimeout(timer);const p=prog(book.id);
+if(p.i>=lines.length){show("finish");return}
+$("name").textContent=book.name;$("count").textContent=`Câu ${p.i+1} / ${lines.length}`;
+$("bar").firstChild.style.width=p.i/lines.length*100+"%";
+$("done").replaceChildren(...lines.slice(0,p.i).map(t=>el("p",t,"line")));
+$("typed").value=p.draft;show("write");$("done").scrollTop=$("done").scrollHeight;paint()}
+function paint(){const value=$("typed").value,typed=norm(value).split(" ").filter(Boolean),ended=/[^\p{L}\p{M}\p{N}]$/u.test(value);
+let k=0;$("target").replaceChildren(...lines[prog(book.id).i].split(/(\s+|-)/).map(part=>{const s=el("span");s.textContent=part;const w=norm(part);
+if(w){if(k<typed.length){if(typed[k]===w)s.className="ok";else if(k<typed.length-1||ended)s.className="bad"}k++}return s}))}
+const matches=()=>norm($("typed").value)===norm(lines[prog(book.id).i]);
+$("typed").oninput=()=>{const p=prog(book.id);p.draft=$("typed").value;p.at=Date.now();persist();paint();clearTimeout(timer);
+if(matches())timer=setTimeout(()=>{if(!matches())return;p.i++;p.draft="";p.at=Date.now();persist();const every=+S.every;if(p.i>=lines.length)ring();else if(every&&p.i%every===0)ring(true);render();if(p.i<lines.length)$("typed").focus()},700)};
+$("typed").onkeydown=e=>{if(e.key==="Enter")e.preventDefault()};
+
+const LEAF='<ellipse cx="30" cy="42" rx="26" ry="7" fill="#5d8a55"/>';
+const petal=(a,c)=>`<path d="M30 40C20 30 22 16 30 6C38 16 40 30 30 40Z" fill="${c}" transform="rotate(${a} 30 40)"/>`;
+const LOTUS=LEAF+[[-70,"#d98aa0"],[70,"#d98aa0"],[-38,"#e6a2b5"],[38,"#e6a2b5"],[0,"#f2bfcc"]].map(x=>petal(...x)).join("")+'<circle cx="30" cy="38" r="4" fill="#e0b43c"/>';
+function pond(){const n=S.log.length,box=$("pond");box.setAttribute("aria-label",`Vườn sen có ${n} bông`);
+box.innerHTML=n?`<svg viewBox="0 0 60 52">${LOTUS}</svg>`.repeat(n):`<svg viewBox="0 0 60 52">${LEAF}</svg><span class="muted">Hồ đang chờ bông sen đầu tiên.</span>`}
+function log(){pond();$("sum").textContent=S.log.length?`Bạn đã chép trọn ${S.log.length} lần.`:"Chưa có trang nào. Chép trọn một bài kinh, trang đầu tiên sẽ hiện ở đây.";
+$("entries").replaceChildren(...S.log.slice().reverse().map(x=>{const d=el("div","","entry");d.append(el("strong",x.name),el("p",new Date(x.at).toLocaleString("vi-VN"),"muted"));if(x.wish)d.append(el("p","Hồi hướng: "+x.wish));
+const b=books().find(b=>x.id?b.id===x.id:b.name===x.name),text=x.text||(b&&b.text);
+if(text){const more=el("details");more.append(el("summary","Xem lại bài kinh"),el("p",linesOf({text}).join("\n"),"kinh"));d.append(more)}return d}));show("log")}
+
+$("save").onclick=()=>{S.log.push({id:book.id,text:book.text,name:book.name,at:Date.now(),wish:$("wish").value.trim()});S.progress[book.id]={i:0,draft:"",at:Date.now()};S.current=null;$("wish").value="";persist();log()};
+$("back").onclick=()=>{clearTimeout(timer);S.current=null;persist();home()};
+let armed;$("restart").onclick=e=>{const b=e.target;if(!armed){b.textContent="Bấm lần nữa để xóa tiến độ";armed=setTimeout(()=>{armed=0;b.textContent="Chép lại từ đầu"},4000);return}
+clearTimeout(armed);armed=0;b.textContent="Chép lại từ đầu";S.progress[book.id]={i:0,draft:"",at:Date.now()};persist();render()};
+$("custom").onsubmit=e=>{e.preventDefault();const b={id:"c"+Date.now(),name:$("cName").value.trim(),text:$("cText").value};if(!b.name||!linesOf(b).length)return;S.custom.push(b);persist();e.target.reset();home()};
+const bellLabel=()=>{$("bell").textContent="Chuông: "+(S.bell?"bật":"tắt");$("bell").setAttribute("aria-pressed",S.bell)};
+$("bell").onclick=()=>{S.bell=!S.bell;persist();bellLabel();if(S.bell)ring();else hush()};
+document.querySelector("[data-view=home]").onclick=()=>{clearTimeout(timer);S.current=null;persist();home()};
+document.querySelector("[data-view=log]").onclick=()=>{clearTimeout(timer);S.current=null;persist();log()};
+const size=()=>document.documentElement.style.setProperty("--fs",S.size);
+for(const k of ["size","every"])$(k).onchange=()=>{S[k]=$(k).value;persist();size()};
+
+// Gộp hai bản sổ: không mất lần chép nào; câu đang chép lấy bản mới hơn
+function merge(a,b){const [old,cur]=(a.updated||0)<=(b.updated||0)?[a,b]:[b,a];
+const uniq=(x,y,k)=>[...new Map([...(x||[]),...(y||[])].map(v=>[v[k],v])).values()];
+const progress={...old.progress};for(const [id,p] of Object.entries(cur.progress||{}))if(!progress[id]||(p.at||0)>=(progress[id].at||0))progress[id]=p;
+return {...blank(),...old,...cur,progress,log:uniq(old.log,cur.log,"at").sort((x,y)=>x.at-y.at),custom:uniq(old.custom,cur.custom,"id")}}
+
+// Màn hình đăng nhập và trang chủ: chuông ngân thong thả, nghỉ 6 giây giữa hai tiếng.
+// Trình duyệt chỉ cho phát tiếng sau lần chạm đầu tiên.
+const calm=()=>!$("home").hidden||!$("auth").hidden;
+setInterval(()=>{if(calm()&&!document.hidden&&audio&&audio.state==="running"&&audio.currentTime>endsAt+6)ring(true)},1000);
+addEventListener("click",e=>{if(audio&&!e.target.closest("button")&&calm())audio.resume().then(()=>ring(true))},{once:true});
+const CFG=window.CONFIG||{};
+const db=CFG.url&&CFG.key&&window.supabase?supabase.createClient(CFG.url,CFG.key):null;
+const say=t=>$("msg").textContent=t;
+async function pull(){const {data,error}=await db.from("so_tay").select("data").eq("user_id",user.id).maybeSingle();if(error)throw error;return data&&data.data}
+async function push(){clearTimeout(pushTimer);if(!user||!synced)return false;
+try{const remote=await pull(),data=remote?merge(remote,S):S;
+const {error}=await db.from("so_tay").upsert({user_id:user.id,data,updated_at:new Date().toISOString()});return !error}catch(e){return false}}
+
+function enter(){for(const k of ["size","every"])$(k).value=S[k];size();bellLabel();
+document.querySelector("nav").hidden=false;$("who").hidden=false;
+$("whoName").textContent=user?user.email+(synced?"":" (chưa đồng bộ được)"):"Đang chép với tư cách khách";
+$("leave").textContent=user?"Đăng xuất":"Đăng nhập";
+S.current?open(S.current):home()}
+function asGuest(){user=null;synced=false;storeKey=KEY;S={...blank(),...read(KEY)};try{sessionStorage.setItem("khach","1")}catch(e){}enter()}
+async function asUser(u){if(user&&user.id===u.id)return;user=u;storeKey=KEY+":"+u.id;S={...blank(),...read(storeKey)};
+try{const remote=await pull();if(remote)S=merge(S,remote);
+if($("bring").checked){S=merge(S,{...blank(),...read(KEY),updated:0});$("bring").checked=false;localStorage.removeItem(KEY)}
+synced=true;persist()}catch(e){synced=false}enter()}
+function welcome(){clearTimeout(timer);document.querySelector("nav").hidden=true;$("who").hidden=true;
+$("bringRow").hidden=!read(KEY);$("login").hidden=false;$("newpass").hidden=true;show("auth")}
+
+$("guest").onclick=()=>{ring();asGuest()};
+const offline="Phần tài khoản chưa được kết nối máy chủ. Bạn vẫn vào chép được bằng nút phía trên.";
+const fail=e=>say(/invalid login/i.test(e.message)?"Email hoặc mật khẩu chưa đúng.":/not confirmed/i.test(e.message)?"Bạn cần bấm liên kết xác nhận trong email trước.":"Chưa thực hiện được: "+e.message);
+$("login").onsubmit=async e=>{e.preventDefault();if(!db)return say(offline);say("Đang xử lý…");
+const c={email:$("email").value.trim(),password:$("pass").value},up=e.submitter&&e.submitter.value==="up";
+const {data,error}=up?await db.auth.signUp({...c,options:{emailRedirectTo:location.origin+location.pathname}}):await db.auth.signInWithPassword(c);
+if(error)return fail(error);$("pass").value="";
+if(!data.session)return say("Hãy mở email để xác nhận tài khoản, rồi quay lại đăng nhập.");say("");asUser(data.session.user)};
+$("forgot").onclick=async()=>{if(!db)return say(offline);const email=$("email").value.trim();if(!email)return say("Nhập email của bạn trước.");
+const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+error?fail(error):say("Nếu email này đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu.")};
+$("newpass").onsubmit=async e=>{e.preventDefault();const {error}=await db.auth.updateUser({password:$("pass2").value});if(error)return fail(error);$("pass2").value="";say("");enter()};
+$("leave").onclick=async()=>{if(user){if(await push())try{localStorage.removeItem(storeKey)}catch(e){}
+await db.auth.signOut({scope:"local"});user=null;synced=false;S=blank();storeKey=KEY}
+try{sessionStorage.removeItem("khach")}catch(e){}say("");welcome()};
+
+(async()=>{let recovering=false;
+if(db){db.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY"){recovering=true;setTimeout(()=>{welcome();$("login").hidden=true;$("newpass").hidden=false})}});
+const {data}=await db.auth.getSession();await new Promise(r=>setTimeout(r,50));
+if(data.session){await asUser(data.session.user);if(recovering){welcome();$("login").hidden=true;$("newpass").hidden=false}return}}
+let guest;try{guest=sessionStorage.getItem("khach")}catch(e){}guest?asGuest():welcome()})();
+</script>
+</body>
+</html>
