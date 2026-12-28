@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diễn đàn đóng góp kinh</title>
+<meta name="claude:search" content="Diễn đàn của Sổ tay chép kinh. Thành viên gửi thêm bài kinh, trao đổi góp ý, người quản trị duyệt để đưa vào thư viện chép kinh.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9e1cd;--paper:#fbf6e9;--ink:#2b241c;--muted:#776a57;--rule:#d9ccb0;--seal:#9d3527}
+@media (prefers-color-scheme:dark){:root{--bg:#15130f;--paper:#211d17;--ink:#ece3d0;--muted:#a2967f;--rule:#423a2d;--seal:#d9705f}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Noto Serif",Georgia,serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.15rem;margin:0 0 8px}a{color:var(--seal)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--rule);border-radius:8px;padding:6px 14px;cursor:pointer;min-height:44px}
+button.primary{background:var(--seal);border-color:var(--seal);color:var(--paper)}
+input,textarea{font:inherit;color:inherit;background:transparent;box-sizing:border-box;width:100%;border:1px solid var(--rule);border-radius:6px;padding:8px;margin-bottom:10px}
+input[type=checkbox]{width:auto;margin-right:8px}
+.sheet{background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:18px;margin-top:14px}
+.muted{color:var(--muted);font-size:.9rem}.text{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:6px;padding:8px 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}summary{cursor:pointer;color:var(--seal);min-height:40px}
+.cmt{border-top:1px solid var(--rule);padding:6px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+#msg{color:var(--seal)}[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Diễn đàn đóng góp kinh</h1>
+<p><a href="index.html">← Về sổ tay chép kinh</a></p>
+<p id="msg" role="status">Đang mở diễn đàn…</p>
+
+<div id="member" hidden>
+  <p class="muted" id="who"></p>
+  <details class="sheet" id="compose">
+    <summary>Đóng góp một bài kinh</summary>
+    <form id="post">
+      <input id="author" placeholder="Tên hiển thị của bạn (pháp danh, tên gọi)" minlength="2" maxlength="40" required>
+      <input id="title" placeholder="Tên bài kinh" minlength="3" maxlength="120" required>
+      <input id="desc" placeholder="Mô tả ngắn (không bắt buộc)" maxlength="300">
+      <textarea id="body" rows="10" placeholder="Nội dung, mỗi dòng là một câu để chép" minlength="10" maxlength="60000" required></textarea>
+      <input id="source" placeholder="Nguồn và người dịch (bắt buộc)" minlength="5" maxlength="300" required>
+      <p><label class="muted"><input type="checkbox" id="right" required>Tôi xác nhận bản này được phép chia sẻ và đã soát lại nội dung.</label></p>
+      <button class="primary">Gửi chờ duyệt</button>
+    </form>
+  </details>
+  <div id="list"></div>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id),CFG=window.CONFIG||{};
+const db=CFG.url&&CFG.key&&window.supabase?supabase.createClient(CFG.url,CFG.key):null;
+let user,admin=false;
+const say=t=>$("msg").textContent=t;
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(label,fn,cls){const b=el("button",label,cls);b.type="button";b.onclick=async()=>{b.disabled=true;await fn();b.disabled=false};return b}
+const name=()=>$("author").value.trim();
+function remember(){try{localStorage.setItem("ten-dien-dan",name())}catch(e){}}
+async function run(query,ok){const {error}=await query;if(error){say(/row-level security/i.test(error.message)?"Chưa gửi được. Mỗi người chỉ có tối đa 5 bài đang chờ duyệt.":"Chưa thực hiện được: "+error.message);return false}say(ok||"");await load();return true}
+
+const LABEL={cho_duyet:"Đang chờ duyệt",da_duyet:"Đã vào thư viện",tu_choi:"Chưa được duyệt"};
+function card(p,comments,open){const box=el("article","","sheet");
+box.append(el("h2",p.ten),el("p",`${p.ten_tac_gia} · ${new Date(p.tao_luc).toLocaleDateString("vi-VN")} · ${LABEL[p.trang_thai]}`,"muted"));
+if(p.mo_ta)box.append(el("p",p.mo_ta));
+if(p.ly_do&&p.trang_thai==="tu_choi")box.append(el("p","Lý do: "+p.ly_do,"muted"));
+const more=el("details");more.dataset.id=p.id;more.open=open.has(String(p.id));
+more.append(el("summary",`Xem nội dung và trao đổi (${comments.length})`),el("p",p.noi_dung,"text"),el("p","Nguồn: "+p.nguon,"muted"));
+for(const c of comments){const d=el("div","","cmt");d.append(el("strong",c.ten_tac_gia+": "),document.createTextNode(c.noi_dung));
+if(admin||c.user_id===user.id)d.append(" ",btn("Xóa",()=>run(db.from("binh_luan").delete().eq("id",c.id))));more.append(d)}
+const form=el("form"),input=el("input");input.placeholder="Góp ý, đính chính…";input.required=true;input.maxLength=2000;
+form.append(input,el("button","Gửi góp ý"));
+form.onsubmit=async e=>{e.preventDefault();if(name().length<2){$("compose").open=true;$("author").focus();return say("Nhập tên hiển thị của bạn trước.")}remember();
+await run(db.from("binh_luan").insert({bai_id:p.id,ten_tac_gia:name(),noi_dung:input.value.trim()}))};
+more.append(form);box.append(more);
+const row=el("div","","row");
+const set=(trang_thai,ly_do="")=>run(db.from("bai_dong_gop").update({trang_thai,ly_do}).eq("id",p.id));
+if(admin){if(p.trang_thai!=="da_duyet")row.append(btn("Duyệt vào thư viện",()=>set("da_duyet"),"primary"));
+if(p.trang_thai!=="tu_choi"){const why=el("input");why.placeholder="Lý do nếu từ chối / gỡ";why.maxLength=500;box.append(why);
+row.append(btn(p.trang_thai==="da_duyet"?"Gỡ khỏi thư viện":"Từ chối",()=>set("tu_choi",why.value.trim())))}}
+if(admin||(p.user_id===user.id&&p.trang_thai!=="da_duyet")){let armed=false;const del=btn("Xóa bài",async()=>{if(!armed){armed=true;del.textContent="Bấm lần nữa để xóa";return}await run(db.from("bai_dong_gop").delete().eq("id",p.id))});row.append(del)}
+box.append(row);return box}
+
+async function load(){const open=new Set([...document.querySelectorAll("#list details[open]")].map(d=>d.dataset.id));
+const posts=await db.from("bai_dong_gop").select("*").order("tao_luc",{ascending:false}).limit(100);
+if(posts.error)return say("Chưa tải được diễn đàn: "+posts.error.message);
+const ids=posts.data.map(p=>p.id);
+const cm=ids.length?await db.from("binh_luan").select("*").in("bai_id",ids).order("tao_luc"):{data:[]};
+if(cm.error)return say("Chưa tải được góp ý: "+cm.error.message);
+$("list").replaceChildren(...posts.data.map(p=>card(p,cm.data.filter(c=>c.bai_id===p.id),open)));
+if(!posts.data.length)$("list").append(el("p","Chưa có bài nào. Bạn hãy là người đóng góp đầu tiên.","muted"))}
+
+$("post").onsubmit=async e=>{e.preventDefault();remember();
+const ok=await run(db.from("bai_dong_gop").insert({ten_tac_gia:name(),ten:$("title").value.trim(),mo_ta:$("desc").value.trim(),noi_dung:$("body").value.trim(),nguon:$("source").value.trim(),cam_ket:$("right").checked}),"Đã gửi. Bài sẽ hiện trong thư viện sau khi được duyệt.");
+if(ok){for(const id of ["title","desc","body","source"])$(id).value="";$("right").checked=false;$("compose").open=false}};
+
+(async()=>{if(!db)return say("Diễn đàn chưa được kết nối máy chủ.");
+const {data}=await db.auth.getSession();
+if(!data.session)return say("Diễn đàn dành cho thành viên. Hãy về sổ tay, đăng nhập rồi quay lại.");
+user=data.session.user;say("");
+const q=await db.from("quan_tri").select("user_id").maybeSingle();admin=!!q.data;
+try{$("author").value=localStorage.getItem("ten-dien-dan")||""}catch(e){}
+$("who").textContent=user.email+(admin?" · Quản trị":"");$("member").hidden=false;await load()})();
+</script>
+</body>
+</html>
