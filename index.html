@@ -73,6 +73,7 @@ nav button[aria-current=page]{border-color:var(--seal);color:var(--seal)}
 #home .book button{white-space:nowrap}
 #buddha{position:absolute;z-index:-1;top:0;left:50%;transform:translateX(-50%);width:min(100%,430px);aspect-ratio:1}
 #home .sheet{background:color-mix(in srgb,var(--paper) 90%,transparent)}
+.share{padding:8px 0 12px}.share input:not([type=checkbox]){margin-bottom:8px}.share input[type=checkbox]{width:auto;margin-right:8px}.share label{display:block;margin-bottom:8px}
 .book{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
 .book:last-child{border:0}.book strong{display:block}.book.off{opacity:.55}
 #custom textarea{border:1px solid var(--rule);border-radius:6px;padding:10px;margin-bottom:8px}
@@ -216,9 +217,28 @@ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current"
 function home(){const box=$("books");box.replaceChildren();
 for(const b of books()){const n=linesOf(b).length,p=prog(b.id),row=el("div","","book"),info=el("div");
 info.append(el("strong",b.name),el("span",(b.note||"Bản bạn tự thêm")+(p.i?` · đã chép ${p.i}/${n} câu`:""),"muted"));
-const go=el("button",p.i||p.draft?"Chép tiếp":"Mở sổ","primary");go.onclick=()=>{ring();open(b.id)};row.append(info,go);box.append(row)}
+const go=el("button",p.i||p.draft?"Chép tiếp":"Mở sổ","primary");go.onclick=()=>{ring();open(b.id)};row.append(info,go);box.append(row);if(S.custom.some(c=>c.id===b.id))shareUI(box,row,b)}
 for(const [name,note] of SOON.filter(x=>!LIB.some(b=>b.name===x[0]))){const row=el("div","","book off"),info=el("div");info.append(el("strong",name),el("span",note,"muted"));row.append(info,el("span","Chờ bản dịch","muted"));box.append(row)}
 show("home")}
+
+// Chia sẻ bài tự thêm: gửi chờ duyệt, được duyệt thì mọi người cùng chép
+function shareUI(box,row,b){const own=S.custom.find(c=>c.id===b.id),wrap=el("div","","share");row.after(wrap);
+if(own.shared){wrap.append(el("span","Đã gửi chia sẻ. Xem trạng thái ở Diễn đàn.","muted"));return}
+const open=el("button","Chia sẻ cho mọi người");wrap.append(open);
+open.onclick=()=>{if(!user){const t=el("span",'Cần đăng nhập để chia sẻ. Khi đăng nhập, nhớ chọn "Đưa những gì đã chép ở chế độ khách" để giữ bài này.',"muted");wrap.replaceChildren(t);return}
+const f=el("form"),field=(hint,min,max)=>{const i=el("input");i.placeholder=hint;i.required=true;i.minLength=min;i.maxLength=max;i.setAttribute("aria-label",hint);f.append(i);return i};
+const who=field("Tên hiển thị của bạn",2,40),src=field("Nguồn và người dịch",5,300);
+try{who.value=localStorage.getItem("ten-dien-dan")||""}catch(e){}
+const lab=el("label","","muted"),ok=el("input");ok.type="checkbox";ok.required=true;lab.append(ok,"Tôi được phép chia sẻ bản này và đã soát lại nội dung.");
+const send=el("button","Gửi chia sẻ","primary"),note=el("p","","muted");note.setAttribute("role","status");f.append(lab,send,note);wrap.replaceChildren(f);
+f.onsubmit=async e=>{e.preventDefault();if(!db){note.textContent="Chưa kết nối máy chủ.";return}
+const name=b.name.trim(),text=b.text.trim();
+if(name.length<3||name.length>120||text.length<10||text.length>60000){note.textContent="Tên bài cần 3 đến 120 ký tự, nội dung 10 đến 60.000 ký tự.";return}
+send.disabled=true;note.textContent="Đang gửi…";
+const {error}=await db.from("bai_dong_gop").insert({ten_tac_gia:who.value.trim(),ten:name,noi_dung:text,nguon:src.value.trim(),cam_ket:ok.checked});
+if(error){send.disabled=false;note.textContent=/row-level security/i.test(error.message)?"Bạn đang có 5 bài chờ duyệt. Xin đợi duyệt bớt.":"Chưa gửi được: "+error.message;return}
+try{localStorage.setItem("ten-dien-dan",who.value.trim())}catch(e){}
+own.shared=true;persist();wrap.replaceChildren(el("span","Đã gửi. Bài sẽ hiện cho mọi người sau khi được duyệt.","muted"))}}}
 
 let book,lines,timer;
 function open(id){book=books().find(b=>b.id===id);if(!book)return home();lines=linesOf(book);S.current=id;persist();render()}
