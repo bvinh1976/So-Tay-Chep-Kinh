@@ -61,6 +61,7 @@ nav button[aria-current=page]{border-color:var(--seal);color:var(--seal)}
   </form>
   <p id="msg" role="status"></p>
 </section>
+<p id="stats" class="muted" hidden></p>
 <div id="who" hidden><span class="muted" id="whoName"></span><button id="leave"></button></div>
 <nav hidden>
   <button data-view="home">Chọn kinh</button>
@@ -330,6 +331,18 @@ $("leave").onclick=async()=>{if(user){if(await push())try{localStorage.removeIte
 await db.auth.signOut({scope:"local"});user=null;synced=false;S=blank();storeKey=KEY}
 try{sessionStorage.removeItem("khach")}catch(e){}say("");welcome()};
 
+// Số người đang chép (mọi tab của một máy tính là một người) và số thành viên
+function liveStats(){let now=null,total=null,joined=false;
+const draw=()=>{const t=[];if(now!==null)t.push(`${now} người đang chép kinh`);if(total!==null)t.push(`${total} thành viên`);$("stats").textContent=t.join(" · ");$("stats").hidden=!t.length};
+const count=async()=>{try{const {data,error}=await db.rpc("so_thanh_vien");if(!error){total=Number(data);draw()}}catch(e){}};
+count();setInterval(count,300000);
+let key;try{key=localStorage.getItem("ma-may");if(!key){key=Math.random().toString(36).slice(2);localStorage.setItem("ma-may",key)}}catch(e){key=Math.random().toString(36).slice(2)}
+const ch=db.channel("dang-chep",{config:{presence:{key}}});
+const update=()=>{if(joined)!$("write").hidden&&!document.hidden?ch.track({}):ch.untrack()};
+new MutationObserver(update).observe($("write"),{attributes:true,attributeFilter:["hidden"]});
+document.addEventListener("visibilitychange",update);
+ch.on("presence",{event:"sync"},()=>{now=Object.keys(ch.presenceState()).length;draw()}).subscribe(st=>{joined=st==="SUBSCRIBED";if(joined)update();else{now=null;draw()}})}
+if(db&&db.channel)liveStats();
 async function loadLib(){try{const {data,error}=await db.from("kinh").select("id,ten,mo_ta,noi_dung").eq("hien",true).order("thu_tu");if(error)return;
 const list=data.map(k=>({id:k.id,name:k.ten,note:k.mo_ta,text:k.noi_dung})).filter(b=>linesOf(b).length);if(list.length)LIB=list}catch(e){}}
 (async()=>{let recovering=false;
